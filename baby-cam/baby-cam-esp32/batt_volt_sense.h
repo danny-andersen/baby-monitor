@@ -188,13 +188,6 @@ void power_control()
             pi_shutdown_time = millis();
         }
     }
-    if (!video_power && mic_power && !drain_power && current_batt_perc >= POWER_LOW_THRESHOLD)
-    {
-        // Turn on power drain circuit as PI is off
-        digitalWrite(CURRENT_DRAIN_PIN, 1);
-        drain_power = 1;
-        D_println("PI off, Drain on");
-    }
     if (current_batt_perc < POWER_LOW_THRESHOLD)
     {
         // Battery low - turn off power drain circuit.
@@ -206,7 +199,6 @@ void power_control()
         drain_power = 0;
         D_println("Drain off");
         D_flush();
-        mic_power = 0;
         //Turn everything else off
         deep_sleep();
     }
@@ -214,11 +206,17 @@ void power_control()
         //PI should have cleanly powered down by now - power down PI
         digitalWrite(PI_POWER_PIN, 0);
         video_power = 0;
-        mic_power = 1;
         pi_shutdown_time = 0;
         pi_shutdown_request_time = 0;
         pi_status = POWERED_OFF;
         D_println("PI off");
+    }
+    if (!video_power && !drain_power && current_batt_perc >= POWER_LOW_THRESHOLD)
+    {
+        // Turn on power drain circuit as PI is off
+        digitalWrite(CURRENT_DRAIN_PIN, 1);
+        drain_power = 1;
+        D_println("PI off, Drain on");
     }
 
 }

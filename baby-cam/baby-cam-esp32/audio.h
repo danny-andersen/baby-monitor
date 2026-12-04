@@ -149,7 +149,7 @@ void audioClientTask(void *parameter)
     uint32_t lastheapdebug = 0;
     while (txBuffer && client.connected())
     {
-        if (!mic_power || !mic_sw)
+        if (!(drain_power || video_power) || !mic_sw)
         {
             // Low power or mic switched off - close the stream
             break;
@@ -256,9 +256,9 @@ void audioServerTask(void *parameter)
     while (true)
     {
         WiFiClient client = audioServer.accept();
-        if (client && mic_sw && mic_power)
+        if (client && mic_sw && (drain_power || video_power))
         {
-            // Only start a new client if mic switch is set to on and we have enough battery (mic_power == 1)
+            // Only start a new client if mic switch is set to on and we have enough battery (drain_power == 1)
             audioClients += 1;
             D_printf("New audio listener: count %d\n", audioClients);
 

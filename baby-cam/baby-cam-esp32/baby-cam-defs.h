@@ -1,4 +1,4 @@
-#define DEBUG 0 // SET TO 0 TO REMOVE TRACES
+#define DEBUG 1 // SET TO 0 TO REMOVE TRACES
 
 #if DEBUG
 #define D_Serial Serial
@@ -78,7 +78,7 @@ WifiState wifiState = WIFI_AP_MODE;
 bool configAPActive = false;
 std::vector<WiFiCredential> networks;
 uint8_t networkCount = 0;
-
+bool wifi_connected = false; //Whether we have wifi or not
 
 //Power thresholds
 #define VIDEO_ON_THRESHOLD 60
@@ -89,7 +89,6 @@ uint8_t networkCount = 0;
 #define uS_TO_S_FACTOR 1000000ULL /* Conversion factor for micro seconds to seconds */
 #define TIME_TO_SLEEP  60          /* Time ESP32 will go to sleep (in seconds) */
 
-bool wifi_connected = false; //Whether we have wifi or not
 int current_batt_perc = 0;  // Currently calculated battery percentage
 float current_batt_volts = 0.0;
 
@@ -97,14 +96,13 @@ bool video_power = false; //Video off until PI is powered on
 bool video_on_requested = false; //Wait for the video on to be requested from the monitor
 bool video_off_requested = false; //Turn off video if on
 bool video_sw = true; //Whether the Video switch is set to on or off
-bool mic_power = true; //Mic power is always on until power below low threshold
 bool mic_sw = true; //Whether the Mic switch is set to on or off
 volatile uint32_t audioClients = 0; //Number of audio clients connected to control start / stop of BLE
 #define AUDIO_DISCONNECT_DELAY 10000 //10 seconds
 volatile uint32_t audioDisconnectTimer = 0; //Time that the audio client disconnected. This gives a chance for the client to reconnect before starting BLE again
 
 int charging = 0; //Whether powered externally or not
-int drain_power = 0; //Whether the circuit to put an extra power load on is on
+int drain_power = 0; //Whether the circuit to put on extra power load is on - this keeps the power circuit from turning off power when it detects no (low) load
 
 //INFRA RED LED LIGHT thresholds (0 is pitch black, 100 is very bright)
 #define INFRARED_ON_THRESHOLD 20
