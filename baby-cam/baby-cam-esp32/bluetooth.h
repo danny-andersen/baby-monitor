@@ -247,7 +247,7 @@ String getWifiCreds() {
     if (configAPActive) {
         doc["ssid"] = AP_SSID;
         doc["password"] = AP_PASSWORD;
-        doc["ip"] = AP_IP;
+        doc["ip"] = WiFi.softAPIP();
     } else {
         doc["ssid"] = WiFi.SSID();
         String password = getConnectedPassword();
@@ -319,6 +319,8 @@ public:
     void onConnect(NimBLEServer* pServer,
                    NimBLEConnInfo& connInfo)
     {
+        //Update time last wifi was checked - as client will be connecting
+        lastWifiCheckMillis = millis();
         D_println("BLE client connected");
     }
 
@@ -327,6 +329,8 @@ public:
                       int reason)
     {
         D_println("BLE client disconnected");
+        //Update time last wifi was checked - as client will be connecting
+        lastWifiCheckMillis = millis();
         NimBLEDevice::startAdvertising();
         //ESP32 core v4.x below
         // NimBLEExtAdvertising* pAdvertising =
@@ -343,7 +347,7 @@ public:
 
 void startBLE() {
     if (WiFi.status() != WL_CONNECTED && !configAPActive) {
-        D_println("Wifi not connected, so BLE not started");
+        D_println("Wifi not connected and not in AP mode, so BLE not started");
         return;
     }
 

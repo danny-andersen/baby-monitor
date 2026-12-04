@@ -1,81 +1,3 @@
-// -------------------------
-// Status page
-// -------------------------
-void handleStatusRoot()
-{
-    JsonDocument doc;
-
-    doc["battery_volts"] = current_batt_volts;
-    doc["battery_perc"] = current_batt_perc;
-    doc["charging"] = charging;
-    doc["camera_status"] = pi_status_desc();
-    doc["video_addr"] = video_ip;
-    doc["video_ssid"] = video_ap;
-    doc["video"] = video_power;
-    doc["video_sw"] = video_sw;
-    doc["load_on"] = drain_power;
-    doc["mic_sw"] = mic_sw;
-    doc["infrared_led"] = infrared_lights_on;
-    doc["light_level"] = light_level;
-    doc["ssid"] = audio_ap;
-    doc["ip"] = audio_ip;
-    doc["ble_on"] = ble_on;
-
-    String json;
-
-    serializeJson(doc, json);
-
-    server.send(200, "text/json", json);
-}
-
-void handleVideoRequest() {
-  D_print("Video request: ");
-  if (server.hasArg("req")) {
-    // Retrieve the value of the "req" argument
-    String reqValue = server.arg("req");
-    D_printf("req = %s", reqValue);
-    if (reqValue == "1") {
-      video_on_requested = true;
-      server.send(200, "text/plain", "Success: Video power on");
-    } 
-    else if (reqValue == "0") {
-      video_off_requested = true;
-      server.send(200, "text/plain", "Success: Video power off");
-    } 
-    else {
-      server.send(400, "text/plain", "Error");
-    }
-  } 
-  else {
-    // If the "req" argument is missing entirely
-    server.send(400, "text/plain", "Bad Request");
-  }
-  D_println();
-}
-
-void handleServerRoot() {
-  if (configAPActive) {
-    handleConfigRoot();
-  } else {
-    handleStatusRoot();
-  }
-}
-
-void setupStatusWebServer() {
-    server.on("/", HTTP_GET, handleStatusRoot);
-    server.on("/video", HTTP_GET, handleVideoRequest);
-    server.on("/addFromForm", HTTP_POST, handleAddFromForm);
-    server.on("/wifi/list", HTTP_GET, handleWifiList);
-    server.on("/wifi/scan", HTTP_GET, handleWifiScan);
-    server.on("/wifi/add", HTTP_POST, handleWifiAdd);
-    server.on("/wifi/delete", HTTP_POST, handleWifiDelete);
-
-    server.begin();
-
-    D_println("HTTP server started");
-
-}
-
 void wifiClientConnected() {
     notifyIPChange();
     audio_ip = WiFi.localIP().toString();
@@ -171,11 +93,6 @@ void setupWifi() {
       wifiState = WIFI_AP_MODE;
       startConfigAP();
     }
-    //Common root for both modes
-    server.on("/", HTTP_GET, handleServerRoot);
-    server.on("/status", HTTP_GET, handleStatusRoot);
-    server.onNotFound(handleServerRoot);
-
 }
 
 void check_wifi() {
@@ -201,58 +118,59 @@ void check_wifi() {
               connectStartTime = millis();
           }
       } else {
-        //Couldnt connect to a wifi network before, so we are in SoftAP mode - check to see if we can connect now
-        D_println("In AP mode - scanning for known networks...");
-        int n = WiFi.scanNetworks(false, true);
-        if (n < 0)
-        {
-            D_println("WiFi scan failed");
-            return;
-        }
+        D_println("in AP mode - not checking wifi");
+      //   //Couldnt connect to a wifi network before, so we are in SoftAP mode - check to see if we can connect now
+      //   D_println("In AP mode - scanning for known networks...");
+      //   int n = WiFi.scanNetworks(false, true);
+      //   if (n < 0)
+      //   {
+      //       D_println("WiFi scan failed");
+      //       return;
+      //   }
 
-        bool knownNetworkFound = false;
-        for (int i = 0; i < n; i++)
-        {
-            String ssid = WiFi.SSID(i);
-            D_printf("Found: %s, RSSI: %d\n",
-                          ssid,
-                          WiFi.RSSI(i));
-            // Check against pre-configured networks
-            bool found = false;
-            for (uint8_t i = 0; i < networkCount; i++) {
-              if (ssid.compareTo(networkList[i].ssid) == 0) {
-                if (networkList[i].goodNetwork) {
-                  knownNetworkFound = true;
-                  connectingNetwork = i;
-                  D_printf("Trying known good network id %d found: %s\n", i, ssid);
-                  tryKnownNetwork(networkList[i].ssid, networkList[i].password);
-                  break;
-                } else {
-                  D_printf("Ignoring known bad network %s\n",ssid);
-                }
-              }
-            }
-            if (knownNetworkFound)
-                break;
-        }
-        //Clear bad flag on networks that are not present - they may have failed if the network went down
-        for (uint8_t i = 0; i < networkCount; i++) {
-          if (!networkList[i].goodNetwork) {
-            bool found = false;
-            for (int j = 0; j < n; j++)
-            {
-                String ssid = WiFi.SSID(j);
-                if (ssid.compareTo(networkList[i].ssid) == 0) {
-                  found = true;
-                  break;
-                }
-            }
-            if (!found) {
-              networkList[i].goodNetwork = true;
-            }
-          }
-        }
-        WiFi.scanDelete();
+      //   bool knownNetworkFound = false;
+      //   for (int i = 0; i < n; i++)
+      //   {
+      //       String ssid = WiFi.SSID(i);
+      //       D_printf("Found: %s, RSSI: %d\n",
+      //                     ssid,
+      //                     WiFi.RSSI(i));
+      //       // Check against pre-configured networks
+      //       bool found = false;
+      //       for (uint8_t i = 0; i < networkCount; i++) {
+      //         if (ssid.compareTo(networkList[i].ssid) == 0) {
+      //           if (networkList[i].goodNetwork) {
+      //             knownNetworkFound = true;
+      //             connectingNetwork = i;
+      //             D_printf("Trying known good network id %d found: %s\n", i, ssid);
+      //             tryKnownNetwork(networkList[i].ssid, networkList[i].password);
+      //             break;
+      //           } else {
+      //             D_printf("Ignoring known bad network %s\n",ssid);
+      //           }
+      //         }
+      //       }
+      //       if (knownNetworkFound)
+      //           break;
+      //   }
+      //   //Clear bad flag on networks that are not present - they may have failed if the network went down
+      //   for (uint8_t i = 0; i < networkCount; i++) {
+      //     if (!networkList[i].goodNetwork) {
+      //       bool found = false;
+      //       for (int j = 0; j < n; j++)
+      //       {
+      //           String ssid = WiFi.SSID(j);
+      //           if (ssid.compareTo(networkList[i].ssid) == 0) {
+      //             found = true;
+      //             break;
+      //           }
+      //       }
+      //       if (!found) {
+      //         networkList[i].goodNetwork = true;
+      //       }
+      //     }
+      //   }
+      //   WiFi.scanDelete();
       }
     }
 }

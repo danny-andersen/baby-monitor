@@ -47,7 +47,7 @@
 static const uint32_t WIFI_TIMEOUT_MS = 10000;
 static const uint32_t NEW_WIFI_TIMEOUT_MS = 20000;
 static const uint8_t MAX_NETWORKS = 10;
-#define WIFI_CHECK_INTERVAL 10000  // Interval of 10 second (1000 ms)
+#define WIFI_CHECK_INTERVAL 30000  // Interval of 10 second (1000 ms)
 
 WiFiMulti wifiMulti;
 WebServer server(8080);

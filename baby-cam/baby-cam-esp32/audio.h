@@ -256,7 +256,7 @@ void audioServerTask(void *parameter)
     while (true)
     {
         WiFiClient client = audioServer.accept();
-        if (client && mic_sw && (drain_power || video_power))
+        if (client && mic_sw && (drain_power || video_power) && !configAPActive)
         {
             // Only start a new client if mic switch is set to on and we have enough battery (drain_power == 1)
             audioClients += 1;
