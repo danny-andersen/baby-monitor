@@ -13,7 +13,7 @@ void handleStatusRoot()
     doc["video_ssid"] = video_ap;
     doc["video"] = video_power;
     doc["video_sw"] = video_sw;
-    doc["microphone"] = mic_power;
+    doc["load_on"] = drain_power;
     doc["mic_sw"] = mic_sw;
     doc["infrared_led"] = infrared_lights_on;
     doc["light_level"] = light_level;
@@ -64,6 +64,12 @@ void handleServerRoot() {
 void setupStatusWebServer() {
     server.on("/", HTTP_GET, handleStatusRoot);
     server.on("/video", HTTP_GET, handleVideoRequest);
+    server.on("/addFromForm", HTTP_POST, handleAddFromForm);
+    server.on("/wifi/list", HTTP_GET, handleWifiList);
+    server.on("/wifi/scan", HTTP_GET, handleWifiScan);
+    server.on("/wifi/add", HTTP_POST, handleWifiAdd);
+    server.on("/wifi/delete", HTTP_POST, handleWifiDelete);
+
     server.begin();
 
     D_println("HTTP server started");
@@ -167,6 +173,7 @@ void setupWifi() {
     }
     //Common root for both modes
     server.on("/", HTTP_GET, handleServerRoot);
+    server.on("/status", HTTP_GET, handleStatusRoot);
     server.onNotFound(handleServerRoot);
 
 }

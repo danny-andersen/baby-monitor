@@ -39,24 +39,6 @@ bool getAESKey(uint8_t key[32])
     return true;
 }
 
-// Find the password for the currently connected SSID
-String getConnectedPassword()
-{
-
-    String connectedSSID = WiFi.SSID();
-
-    for (const auto &network : networks)
-    {
-
-        if (network.ssid == connectedSSID)
-        {
-            return network.password;
-        }
-    }
-
-    return "";
-}
-
 // ============================================================
 // BASE64 ENCODING
 // ============================================================
@@ -241,52 +223,67 @@ bool encryptJSON(const String& json,
     return true;
 }
 
-String getWifiCreds() {
-    String password = getConnectedPassword();
-
-    if (password.length() == 0 &&
-        !WiFi.SSID().isEmpty())
+// Find the password for the currently connected SSID
+String getConnectedPassword()
+{
+    String connectedSSID = WiFi.SSID();
+    for (const auto &network : networks)
     {
-        // An empty password is valid for an open AP.
-        // Check whether this SSID is actually in our list.
-        bool found = false;
-        for (const auto &network : networks) {
-            if (network.ssid == WiFi.SSID())
-            {
-                found = true;
-                break;
-            }
-        }
-        if (!found)
+        if (network.ssid == connectedSSID)
         {
-            D_println("Connected SSID not in credential list");
-            return "";
+            return network.password;
         }
     }
+    return "";
+}
+
+String getWifiCreds() {
 
     // ============================================================
     // CREATE ENCRYPTED WIFI JSON
     // ============================================================
     JsonDocument doc;
 
-    doc["ssid"] = WiFi.SSID();
-    doc["password"] = password;
-    doc["ip"] = WiFi.localIP().toString();
+    if (configAPActive) {
+        doc["ssid"] = AP_SSID;
+        doc["password"] = AP_PASSWORD;
+        doc["ip"] = AP_IP;
+    } else {
+        doc["ssid"] = WiFi.SSID();
+        String password = getConnectedPassword();
+        if (password.length() == 0 &&
+            !WiFi.SSID().isEmpty())
+        {
+            // An empty password is valid for an open AP.
+            // Check whether this SSID is actually in our list.
+            bool found = false;
+            String ssid = WiFi.SSID();
+            for (const auto &network : networks) {
+                if (network.ssid == ssid)
+                {
+                    found = true;
+                    break;
+                }
+            }
+            if (!found)
+            {
+                D_println("Connected SSID not in credential list");
+                return "";
+            }
+        }
+        doc["password"] = password;
+        doc["ip"] = WiFi.localIP().toString();
+    }
 
     String json;
-
     serializeJson(doc, json);
-
     D_println("Creating encrypted WiFi information");
-
     String encrypted;
-
     if (!encryptJSON(json, encrypted)) {
         D_println("Encrypt failed");
         ipStatusChar->setValue("ENCRYPT FAILED");
         return "";
     }
-
     if (encrypted.length() > 512)
     {
         ipStatusChar->setValue("CHARA TOO LONG");
@@ -345,7 +342,7 @@ public:
 
 
 void startBLE() {
-    if (WiFi.status() != WL_CONNECTED) {
+    if (WiFi.status() != WL_CONNECTED && !configAPActive) {
         D_println("Wifi not connected, so BLE not started");
         return;
     }
@@ -459,12 +456,12 @@ void stopBLE() {
 //BLE uses the same antenna as Wifi and so we need turn off BLE when we are streaming audio
 //We can turn it back on once the audioclient has disconnected.
 void checkBLE() {
-    if (ble_on && (audioClients > 0 || configAPActive)) {
+    if (ble_on && audioClients > 0) {
         //If we have an audioclient or we are in SoftAP mode, turn off BLE 
         stopBLE();
-    } else if (!ble_on && audioClients == 0 && !configAPActive) {
+    } else if (!ble_on && audioClients == 0) {
         if (millis() - audioDisconnectTimer > AUDIO_DISCONNECT_DELAY) {
-            //No audio clients (for the time deadband period) and we are not in SoftAP mode, so start advertising again
+            //No audio clients (for the time deadband period), so start advertising again
             audioDisconnectTimer = 0;
             startBLE();
         }
