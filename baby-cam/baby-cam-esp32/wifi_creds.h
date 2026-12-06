@@ -1,10 +1,6 @@
 #include <set>
 #include <Preferences.h>
 
-#ifndef BLE_DEF
-#include "bluetooth.h"
-#endif
-
 Preferences preferences;
 
 // ============================================================
@@ -13,9 +9,7 @@ Preferences preferences;
 
 void saveNetworks()
 {
-
     preferences.begin("wifi-config", false);
-
     preferences.putUChar("count",
                          (uint8_t)networks.size());
 
@@ -55,16 +49,13 @@ bool addNetwork(const String &ssid,
 
         if (network.ssid == ssid)
         {
-
+            //SSID already exists - assume password has been changed, so update and save
             network.password = password;
-            strncpy(networkList[cnt].password, password.c_str(), sizeof(password));
-
-            wifiMulti.addAP(
-                ssid.c_str(),
-                password.c_str());
-
+            D_printf("Modified SSID %s password\n", ssid);
+            strncpy(networkList[cnt].password, password.c_str(), sizeof(networkList[cnt].password)-1);
+            networkList[cnt].password[sizeof(networkList[cnt].password) - 1] = '\0';
+            networkList[cnt].goodNetwork = true;
             saveNetworks();
-
             return true;
         }
         cnt++;
@@ -73,21 +64,23 @@ bool addNetwork(const String &ssid,
     if (networks.size() >= MAX_NETWORKS)
         return false;
 
+    // D_printf("Adding network %s, password %s\n",ssid, password);
+    D_printf("Adding network %s\n",ssid);
     WiFiCredential credential;
 
     credential.ssid = ssid;
     credential.password = password;
 
-    strncpy(networkList[networkCount].ssid, credential.ssid.c_str(), sizeof(credential.ssid));
-    strncpy(networkList[networkCount].password, credential.password.c_str(), sizeof(credential.password));
+    strncpy(networkList[networkCount].ssid, ssid.c_str(), sizeof(networkList[networkCount].ssid)-1);
+    networkList[networkCount].ssid[sizeof(networkList[networkCount].ssid) - 1] = '\0';
+
+    strncpy(networkList[networkCount].password, password.c_str(), sizeof(networkList[networkCount].password)-1);
+    networkList[networkCount].password[sizeof(networkList[networkCount].password) - 1] = '\0';
+
     networkList[networkCount].goodNetwork = true;
 
     networks.push_back(credential);
     networkCount += 1; 
-
-    wifiMulti.addAP(
-        ssid.c_str(),
-        password.c_str());
 
     saveNetworks();
 
@@ -100,17 +93,18 @@ void mergePreconfiguredNetworks() {
 
     for (size_t i = 0; i < PRECONFIGURED_WIFI_COUNT; i++) {
 
-        String ssid = PRECONFIGURED_WIFI[i].ssid;
-        String password = PRECONFIGURED_WIFI[i].password;
+        const char* ssid = PRECONFIGURED_WIFI[i].ssid;
+        const char* password = PRECONFIGURED_WIFI[i].password;
 
+        // D_printf("Checking password for AP %s with %s (%s)\n", ssid, password, PRECONFIGURED_WIFI[i].password);
         bool found = false;
         for (const auto& network : networks) {
 
-            if (network.ssid == ssid) {
+            if (network.ssid.equals(ssid)) {
                 found = true;
-                if (password != network.password) {
+                if (!network.password.equals(password)) {
                     //Password has been changed - re-add
-                    D_printf("Changing password for AP %s\n", ssid);
+                    // D_printf("Changing password for AP %s to %s\n", ssid, password);
                     if (!addNetwork(ssid, password)) {
                         D_println("Failed to change password");
                     }
@@ -131,33 +125,26 @@ void mergePreconfiguredNetworks() {
             credential.ssid = ssid;
             credential.password = password;
 
-            strncpy(networkList[networkCount].ssid, credential.ssid.c_str(), sizeof(credential.ssid));
-            strncpy(networkList[networkCount].password, credential.password.c_str(), sizeof(credential.password));
+            strncpy(networkList[networkCount].ssid, ssid, sizeof(networkList[networkCount].ssid)-1);
+            networkList[networkCount].ssid[sizeof(networkList[networkCount].ssid) - 1] = '\0';
+
+            strncpy(networkList[networkCount].password, password, sizeof(networkList[networkCount].password)-1);
+            networkList[networkCount].password[sizeof(networkList[networkCount].password) - 1] = '\0';
+
             networkList[networkCount].goodNetwork = true;
 
             networks.push_back(credential);
+
+            // D_printf("Added predefined WiFi: %s and pass %s\n",networkList[networkCount].ssid, networkList[networkCount].password);
+            D_printf("Added predefined WiFi: %s\n",networkList[networkCount].ssid);
+
             networkCount++;
-
-            D_println("Added predefined WiFi: " + ssid);
-
             changed = true;
         }
     }
 
     if (changed) {
         saveNetworks();
-    }
-
-    // Rebuild WiFiMulti list from the complete network list
-
-    wifiMulti.APlistClean();
-
-    for (const auto& network : networks) {
-
-        wifiMulti.addAP(
-            network.ssid.c_str(),
-            network.password.c_str()
-        );
     }
 
     D_printf("Total configured WiFi networks: %d\n",
@@ -198,16 +185,17 @@ void loadNetworks()
             credential.ssid = ssid;
             credential.password = password;
 
-            strncpy(networkList[i].ssid, credential.ssid.c_str(), sizeof(credential.ssid));
-            strncpy(networkList[i].password, credential.password.c_str(), sizeof(credential.password));
+            strncpy(networkList[i].ssid, ssid.c_str(), sizeof(networkList[i].ssid)-1);
+            networkList[i].ssid[sizeof(networkList[i].ssid) - 1] = '\0';
+
+            strncpy(networkList[i].password, password.c_str(), sizeof(networkList[i].password)-1);
+            networkList[i].password[sizeof(networkList[i].password) - 1] = '\0';
+
             networkList[i].goodNetwork = true;
             networks.push_back(credential);
 
-            wifiMulti.addAP(
-                ssid.c_str(),
-                password.c_str());
-
-            D_printf("Loaded WiFi: %s and saved %d as %s\n", ssid, i, networkList[i].ssid);
+            // D_printf("Loaded WiFi: %s and saved %d as %s with pass of %s\n", ssid, i, networkList[i].ssid, networkList[i].password);
+            D_printf("Loaded WiFi: %s (%d)\n", ssid, i);
         }
     }
 
@@ -215,46 +203,6 @@ void loadNetworks()
 
     D_printf("Loaded %d WiFi networks\n",
                   networks.size());
-}
-
-void wifiClientConnected() {
-    notifyIPChange();
-    audio_ip = WiFi.localIP().toString();
-    audio_ap = WiFi.SSID();
-    D_printf("\nIP address: %s, on AP: %s\n", audio_ip, audio_ap);
-    setupStatusWebServer();
-    wifi_connected = true;
-    if (video_ip != "0.0.0.0" && video_ap != audio_ap && !configAPActive) {
-      //Tell PI to get with the programme
-      requestPISetAP(); 
-    }
-
-}
-// ============================================================
-// WIFI CONNECTION
-// ============================================================
-
-bool connectWiFi(uint32_t timeoutMs)
-{
-
-    D_println();
-    D_println("Connecting to WiFi...");
-
-    unsigned long startTime = millis();
-
-    while (millis() - startTime < timeoutMs)
-    {
-        if (wifiMulti.run() == WL_CONNECTED)
-        {
-            D_println();
-            D_println("WiFi connected");
-            wifiClientConnected();
-            return true;
-        }
-        delay(250);
-    }
-    D_println("WiFi connection timeout");
-    return false;
 }
 
 
@@ -417,6 +365,9 @@ void handleConfigRoot()
         200,
         "text/html",
         CONFIG_PAGE);
+    //Update time last wifi was checked - we must have a wifi connection
+    lastWifiCheckMillis = millis();
+
 }
 
 void rebuildNetworkList()
@@ -475,6 +426,8 @@ void handleWifiList() {
         200,
         "application/json",
         response);
+    //Update time last wifi was checked - we must have a wifi connection
+    lastWifiCheckMillis = millis();
 }
 
 void handleWifiScan() {
@@ -543,109 +496,6 @@ void handleWifiScan() {
     lastWifiCheckMillis = millis();
 }
 
-void handleWifiAdd() {
-    D_println("Adding WiFi...");
-
-    // 1. Check if the raw body exists
-    if (!server.hasArg("plain")) {
-        server.send(400, "application/json", "{\"error\":\"Body not received\"}");
-        return;
-    }
-
-    // 2. Extract the raw JSON string
-    String body = server.arg("plain");
-
-    // 3. Parse the JSON (ArduinoJson v7 syntax)
-    JsonDocument doc;
-    DeserializationError error = deserializeJson(doc, body);
-
-    if (error) {
-        server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
-        return;
-    }
-
-    // 4. Read values from the JSON object
-    String ssid = doc["ssid"] | "";
-    String password = doc["password"] | "";
-
-    if (ssid.isEmpty())
-    {
-        server.send(
-            400,
-            "application/json",
-            "{\"error\":\"SSID required\"}");
-
-        return;
-    }
-
-    ssid.trim();
-
-    if (ssid.length() == 0 ||
-        ssid.length() > 32 ||
-        password.length() > 63)
-    {
-
-        server.send(
-            400,
-            "text/plain",
-            "Invalid credentials");
-
-        return;
-    }
-
-    D_println();
-    D_println("New WiFi credentials received");
-
-    D_print("SSID: ");
-    D_println(ssid);
-
-    if (!addNetwork(ssid, password))
-    {
-
-        server.send(
-            400,
-            "text/plain",
-            "Unable to store network");
-
-        return;
-    }
-    if (configAPActive) {
-        server.send(
-            200,
-            "text/html",
-            "<html><body>"
-            "<h2>Credentials saved</h2>"
-            "<p>Attempting WiFi connection...</p>"
-            "<p>You can close this page.</p>"
-            "</body></html>");
-        //Now try connecting to the new network
-        delay(500);
-
-        if (connectWiFi(NEW_WIFI_TIMEOUT_MS))
-        {
-            // Stop configuration AP after successful connection
-            server.close();
-            server.stop();
-            WiFi.softAPdisconnect(true);
-            D_println("Provisioning successful");
-            configAPActive = false;
-        }
-        else
-        {
-            D_println("New network connection failed");
-            // Keep the configuration AP running.
-            // The user can enter different credentials.
-        }
-    } else {
-        server.send(
-            200,
-            "application/json",
-            "{\"result\":\"ok\"}");
-    }
-    //Update time last wifi was checked - client is connected
-    lastWifiCheckMillis = millis();
-}
-
 //Note this is only called if the web form is used rather than a REST post
 void handleAddFromForm()
 {
@@ -694,29 +544,15 @@ void handleAddFromForm()
             "<p>Attempting WiFi connection...</p>"
             "<p>You can close this page.</p>"
             "</body></html>");
-        //Now try connecting to the new network
-        delay(500);
-        if (connectWiFi(NEW_WIFI_TIMEOUT_MS))
-        {
-            // Stop configuration AP after successful connection
-            server.close();
-            server.stop();
-            WiFi.softAPdisconnect(true);
-            D_println("Provisioning successful");
-            configAPActive = false;
-        }
-        else
-        {
-            D_println("New network connection failed");
-            // Keep the configuration AP running.
-            // The user can enter different credentials.
-        }
+        wifiState = WIFI_RETRY;
     } else {
         server.send(
             200,
             "application/json",
             "{\"result\":\"ok\"}");
     }
+    //Now try connecting to the new network by forcing network to be checked in 500ms
+    lastWifiCheckMillis = millis() - WIFI_CHECK_INTERVAL - 500;
 
 }
 
@@ -785,65 +621,91 @@ void handleWifiDelete() {
     lastWifiCheckMillis = millis();
 }
 
-void setupStatusWebServer() {
-    
-    server.on("/", HTTP_GET, handleStatusRoot);
-    server.on("/video", HTTP_GET, handleVideoRequest);
-    server.on("/status", HTTP_GET, handleStatusRoot);
-    server.on("/addFromForm", HTTP_POST, handleAddFromForm);
-    server.on("/wifi/list", HTTP_GET, handleWifiList);
-    server.on("/wifi/scan", HTTP_GET, handleWifiScan);
-    server.on("/wifi/add", HTTP_POST, handleWifiAdd);
-    server.on("/wifi/delete", HTTP_POST, handleWifiDelete);
-    server.onNotFound(handleStatusRoot);
+void handleWifiAdd() {
+    D_println("Adding WiFi...");
 
-    server.begin();
-
-    D_println("HTTP server started");
-
-}
-
-// ============================================================
-// START CONFIGURATION ACCESS POINT
-// ============================================================
-
-void startConfigAP()
-{
-
-    if (configAPActive)
-        return;
-
-    D_println();
-    D_println("Starting WiFi configuration AP");
-
-    WiFi.mode(WIFI_AP_STA);
-
-    WiFi.softAPConfig(
-        AP_IP,
-        AP_GATEWAY,
-        AP_SUBNET);
-
-    if (!WiFi.softAP(
-            AP_SSID,
-            AP_PASSWORD))
-    {
-
-        D_println("SoftAP startup failed");
+    // 1. Check if the raw body exists
+    if (!server.hasArg("plain")) {
+        server.send(400, "application/json", "{\"error\":\"Body not received\"}");
         return;
     }
 
-    setupStatusWebServer();
+    // 2. Extract the raw JSON string
+    String body = server.arg("plain");
 
-    configAPActive = true;
+    // 3. Parse the JSON (ArduinoJson v7 syntax)
+    JsonDocument doc;
+    DeserializationError error = deserializeJson(doc, body);
 
-    D_println("Configuration AP started");
+    if (error) {
+        server.send(400, "application/json", "{\"error\":\"Invalid JSON\"}");
+        return;
+    }
+
+    // 4. Read values from the JSON object
+    String ssid = doc["ssid"] | "";
+    String password = doc["password"] | "";
+
+    if (ssid.isEmpty())
+    {
+        server.send(
+            400,
+            "application/json",
+            "{\"error\":\"SSID required\"}");
+
+        return;
+    }
+
+    ssid.trim();
+
+    if (ssid.length() == 0 ||
+        ssid.length() > 32 ||
+        password.length() > 63)
+    {
+
+        server.send(
+            400,
+            "text/plain",
+            "Invalid credentials");
+
+        return;
+    }
+
+    D_println();
+    D_println("New WiFi credentials received");
 
     D_print("SSID: ");
-    D_println(AP_SSID);
+    D_println(ssid);
+    D_print("SSID: ");
+    D_println(password);
 
-    D_print("IP: ");
-    D_println(WiFi.softAPIP());
-    //Update time last wifi was checked - client is connected
-    lastWifiCheckMillis = millis();
+    if (!addNetwork(ssid, password))
+    {
+
+        server.send(
+            400,
+            "text/plain",
+            "Unable to store network");
+
+        return;
+    }
+    if (configAPActive) {
+        server.send(
+            200,
+            "text/html",
+            "<html><body>"
+            "<h2>Credentials saved</h2>"
+            "<p>Attempting WiFi connection...</p>"
+            "<p>You can close this page.</p>"
+            "</body></html>");
+        wifiState = WIFI_RETRY;
+    } else {
+        server.send(
+            200,
+            "application/json",
+            "{\"result\":\"ok\"}");
+    }
+    //Now try connecting to the new network by forcing network to be checked in 500ms
+    lastWifiCheckMillis = millis() - WIFI_CHECK_INTERVAL - 500;
 }
 

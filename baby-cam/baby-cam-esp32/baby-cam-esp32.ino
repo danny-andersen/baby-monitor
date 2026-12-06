@@ -33,6 +33,10 @@ void setup()
     }
     D_println("Setup start");
 
+    // preferences.begin("wifi-config", false); // Open in read-write mode (false)
+    // preferences.clear();               // Delete all keys/values in "my-app"
+    // preferences.end();          
+
     power_setup();
     setupInfraDriver();
 
@@ -50,6 +54,7 @@ void setup()
 // -------------------------
 void loop()
 {
+    //Check wifi still connected or can now connect 
     check_wifi();
     // Check on power situation
     power_control();

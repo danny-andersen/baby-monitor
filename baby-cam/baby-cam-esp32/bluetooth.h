@@ -321,6 +321,7 @@ public:
     {
         //Update time last wifi was checked - as client will be connecting
         lastWifiCheckMillis = millis();
+        bleClientHasConnected = true;
         D_println("BLE client connected");
     }
 

@@ -164,7 +164,7 @@ void power_control()
     charging = digitalRead(CHARGING_PIN);
     video_sw = digitalRead(VIDEO_ON_PIN);
     mic_sw = digitalRead(MIC_ON_PIN);
-    if (wifi_connected && video_sw && !video_power && video_on_requested && current_batt_perc >= VIDEO_ON_THRESHOLD)
+    if (wifiState == WIFI_CONNECTED && video_sw && !video_power && video_on_requested && current_batt_perc >= VIDEO_ON_THRESHOLD)
     {
         // Turn PI on, as battery voltage sufficient and we have wifi and it has been requested
         digitalWrite(CURRENT_DRAIN_PIN, 0);
@@ -178,7 +178,7 @@ void power_control()
         video_on_requested = false;
         D_println("PI on, Drain off");
     }
-    if (video_power && (!video_sw || video_off_requested || current_batt_perc <= VIDEO_OFF_THRESHOLD || !wifi_connected))
+    if (video_power && (!video_sw || video_off_requested || current_batt_perc <= VIDEO_OFF_THRESHOLD || wifiState != WIFI_CONNECTED))
     {
         // Battery level too low or we dont have wifi, send shutdown command to PI but only if UP and responding
         if (pi_status == UP) {

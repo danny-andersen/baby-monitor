@@ -45,9 +45,8 @@
 
 // WiFi
 static const uint32_t WIFI_TIMEOUT_MS = 10000;
-static const uint32_t NEW_WIFI_TIMEOUT_MS = 20000;
 static const uint8_t MAX_NETWORKS = 10;
-#define WIFI_CHECK_INTERVAL 30000  // Interval of 10 second (1000 ms)
+#define WIFI_CHECK_INTERVAL 20000  // Interval of 20 second 
 
 WiFiMulti wifiMulti;
 WebServer server(8080);
@@ -60,25 +59,29 @@ struct WiFiCredential
 struct WiFiNetworks
 {
   char ssid[32];
-  char password[32];
+  char password[128];
   bool goodNetwork; //True is OK, false is bad
 };
 WiFiNetworks networkList[MAX_NETWORKS];
-uint8_t connectingNetwork = -1;
+int8_t connectingNetwork = -1;
 unsigned long connectStartTime = 0;
 
 enum WifiState
 {
     WIFI_AP_MODE,
     WIFI_CONNECTING,
-    WIFI_CONNECTED
+    WIFI_CONNECTED,
+    WIFI_DISCONNECTED,
+    WIFI_RETRY
 };
 
 WifiState wifiState = WIFI_AP_MODE;
 bool configAPActive = false;
 std::vector<WiFiCredential> networks;
 uint8_t networkCount = 0;
-bool wifi_connected = false; //Whether we have wifi or not
+uint8_t authFailedFlag = 0; //Set to the failure code if Wifi network fails authentication
+bool bleClientHasConnected = false; //When set, indicates a BLE client has connected, so stop doing a wifi scan if in Config mode as client will connect
+
 
 //Power thresholds
 #define VIDEO_ON_THRESHOLD 60
