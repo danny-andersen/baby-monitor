@@ -286,7 +286,7 @@ class AudioStreamer(QThread):
 
                         if (not self.audio_output_enabled): 
                             self.status_changed.emit(
-                                "Audio off"
+                                "Audio muted"
                             )
                         else:
                             self.status_changed.emit(
