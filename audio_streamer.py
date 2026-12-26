@@ -567,7 +567,7 @@ class AudioStreamer(QThread):
                 while not self._stop_event.is_set():
                     if not self.audio_output_enabled:
                         print("Audio output disabled; stopping player")
-                        self.status_changed.emit("Audio off")
+                        self.status_changed.emit("Audio muted")
                         self._stop_player()
                         break
                     with self._player_lock:
