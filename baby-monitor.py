@@ -530,7 +530,8 @@ class MainWindow(QWidget):
         )
 
         if reply == QMessageBox.StandardButton.Yes:
-            self.requestPowerOffCamera()
+            # Dont turn off camera as may have mobile app running
+            # self.requestPowerOffCamera()
             self.shutdown_pi()
 
     def shutdown_pi(self):
