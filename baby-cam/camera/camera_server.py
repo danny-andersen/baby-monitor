@@ -32,7 +32,7 @@ class CameraStream:
             controls={
                 "FrameRate": FPS
             },
-            transform=Transform(hflip=1, vflip=1),
+            transform=Transform(hflip=0, vflip=0),
             buffer_count=4
         )
 
