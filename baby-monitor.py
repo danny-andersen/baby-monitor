@@ -23,6 +23,7 @@ from PyQt6.QtNetwork import (
     QNetworkReply,
 )
 
+from photo_frame import PhotoFrame
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -309,9 +310,17 @@ class MainWindow(QWidget):
         background-color: black;
         }
         """)
+
+      # Local photo frame
+        self.photo_frame = PhotoFrame(
+            folder="/home/danny/Pictures/PictureFrame",
+            interval=5000
+        )  
+
         self.video_stack = QStackedLayout()
         self.video_stack.addWidget(self.web_view)
         self.video_stack.addWidget(self.video_error_label)
+        self.video_stack.addWidget(self.photo_frame)
         self.video_container = QWidget()
         self.video_container.setLayout(self.video_stack)
         self.video_stack.setCurrentWidget(self.video_error_label)
@@ -333,6 +342,10 @@ class MainWindow(QWidget):
         self.loadUrlTimer = QTimer(self)
         self.loadUrlTimer.timeout.connect(self.check_and_load_urls)
         self.loadUrlTimer.start(100)
+
+        self.offline_timer = QTimer(self)
+        self.offline_timer.setSingleShot(True)
+        self.offline_timer.timeout.connect(self.show_photo_frame)
 
         self.network_manager = QNetworkAccessManager()
         
@@ -438,7 +451,9 @@ class MainWindow(QWidget):
             else:
                 # print(f"Ping failed for host {self.video_ip}, returncode={result.returncode}")
                 if self.camera_up:
-                    self.update_camera_status("failed")
+                    self.update_camera_status("host ping failed")
+                    # Start the 15-second delay before showing the photo frame, to avoid flickering if the camera is just temporarily unreachable
+                    self.offline_timer.start(15000)
                     self.video_stack.setCurrentWidget(
                         self.video_error_label
                     )
@@ -447,6 +462,8 @@ class MainWindow(QWidget):
         except Exception:
             if self.camera_up:
                 self.update_camera_status("host unreachable")
+                # Start the 15-second delay before showing the photo frame, to avoid flickering if the camera is just temporarily unreachable
+                self.offline_timer.start(15000)
                 self.video_stack.setCurrentWidget(
                     self.video_error_label
                 )
@@ -481,7 +498,7 @@ class MainWindow(QWidget):
                 # )
     
         else:
-            # print("Camera not available, showing error label")
+            # print("Remote is up but camera not available, showing error label")
             if self.camera_up:
                 self.update_camera_status("unavailable")
                 self.video_stack.setCurrentWidget(
@@ -489,6 +506,15 @@ class MainWindow(QWidget):
                 )
                 self.camera_up = False
 
+    def show_photo_frame(self):
+
+        # Only show pictures if the camera is still offline
+        if not self.camera_up:
+            print("Showing local photo frame")
+            self.photo_frame.start()
+            self.video_stack.setCurrentWidget(
+                self.photo_frame
+            )
 
     # ==================================================
     # Bar Graph Update
