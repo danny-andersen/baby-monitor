@@ -17,7 +17,7 @@ async def get_ip():
     target = None
 
     for device in devices:
-        print(f"Found device: {device.name} ({device.address})")
+        # print(f"Found device: {device.name} ({device.address})")
         if device.name == BLE_DEVICE_NAME:
             target = device
             break
@@ -32,12 +32,12 @@ async def get_ip():
         print(f"{BLE_DEVICE_NAME} BLE device not found")
         return None
 
-    print(f"Found device: {target.name} ({target.address})")
+    # print(f"Found device: {target.name} ({target.address})")
 
     try:
         async with BleakClient(target.address, timeout=BLE_TIMEOUT) as client:
             print(f"Connected to {target.name} ({target.address})")
-            print(f"BLE MTU: {client.mtu_size}")
+            # print(f"BLE MTU: {client.mtu_size}")
             ip = await client.read_gatt_char(IP_CHAR_UUID)
             encrypted_ip = ip.decode("ascii").strip()
             if not encrypted_ip:
@@ -45,16 +45,16 @@ async def get_ip():
                     "BLE characteristic contains no data"
                 )
 
-            print(f"Received {len(encrypted_ip)} encrypted characters")
+            # print(f"Received {len(encrypted_ip)} encrypted characters")
 
             # Decrypt
 
             credentials = decrypt_payload(encrypted_ip)
 
-            print("\nDecrypted WiFi information:")
-            print("SSID:", credentials["ssid"])
-            print("ESP32 IP:", credentials["ip"])
-            print("Password: [hidden]")
+            # print("\nDecrypted WiFi information:")
+            # print("SSID:", credentials["ssid"])
+            # print("ESP32 IP:", credentials["ip"])
+            # print("Password: [hidden]")
 
             return credentials
     except Exception as e:
@@ -99,7 +99,7 @@ def decrypt_payload(encoded):
     # Convert decrypted JSON
 
     data = json.loads(plaintext.decode("utf-8"))
-    print(f"Decrypted JSON: {data}")
+    # print(f"Decrypted JSON: {data}")
     if not all(k in data for k in ("ssid", "password", "ip")):
         raise ValueError("Missing fields in decrypted JSON")
 
