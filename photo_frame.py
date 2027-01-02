@@ -3,7 +3,7 @@ import os
 import random
 
 from PyQt6.QtCore import Qt, QTimer
-from PyQt6.QtGui import QPixmap
+from PyQt6.QtGui import QPixmap, QImageReader
 from PyQt6.QtWidgets import QLabel
 
 
@@ -69,7 +69,17 @@ class PhotoFrame(QLabel):
         filename = self.images[self.image_index]
         self.image_index += 1
 
-        pixmap = QPixmap(filename)
+        reader = QImageReader(filename)
+        reader.setAutoTransform(True)
+
+        image = reader.read()
+
+        if image.isNull():
+            print(f"Failed to load image: {filename}: {reader.errorString()}")
+            self.timer.start(100)
+            return
+
+        pixmap = QPixmap.fromImage(image)
 
         if pixmap.isNull():
             print(f"Unable to load image: {filename}")
