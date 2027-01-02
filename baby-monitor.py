@@ -394,6 +394,9 @@ class MainWindow(QWidget):
                 
     def on_load_started(self):
         print("Video stream started")
+        #Stop the offline timer and photo frame to show the new video feed immediately
+        self.offline_timer.stop()
+        self.photo_frame.stop()
 
         self.video_stack.setCurrentWidget(
             self.web_view
@@ -490,6 +493,8 @@ class MainWindow(QWidget):
                         self.web_view.setUrl(QUrl(self.camera_url))
                         # self.camera_up = True
                     self.video_stack.setCurrentWidget(self.web_view)
+                    self.offline_timer.stop()
+                    self.photo_frame.stop()
             except Exception as e:
                 print(f"Error parsing camera health response: {e}")
                 # self.update_camera_status("garbled")
@@ -501,15 +506,12 @@ class MainWindow(QWidget):
             # print("Remote is up but camera not available, showing error label")
             if self.camera_up:
                 self.update_camera_status("unavailable")
-                self.video_stack.setCurrentWidget(
-                    self.video_error_label
-                )
                 self.camera_up = False
 
     def show_photo_frame(self):
 
         # Only show pictures if the camera is still offline
-        if not self.camera_up:
+        if not self.camera_up and self.video_stack.currentWidget() != self.photo_frame:
             print("Showing local photo frame")
             self.photo_frame.start()
             self.video_stack.setCurrentWidget(
@@ -639,14 +641,15 @@ class MainWindow(QWidget):
             # Only request power on if the camera is powered off, not if it's a battery low issue, and if the video switch is on (to avoid turning on camera when video is off)
             self.requestPowerOnCamera()
             retry = "Requesting power on..."
+        newText = f"Video feed {self.camera_status}\n\n{retry}"
         if self.remote_status.video_sw == 0:
-            self.video_error_label.setText(
-                f"Video feed is switched off\n"
-            )
-        else:
-            self.video_error_label.setText(
-                f"Video feed {self.camera_status}\n\n{retry}"
-            )
+            newText = f"Video feed is switched off\n"
+        if self.video_error_label.text() != newText:
+            self.video_error_label.setText(newText)
+            self.video_stack.setCurrentWidget(self.video_error_label)
+            # Start the 15-second delay before (re)showing the photo frame, to show the error message for a while before switching to the photo frame
+            self.offline_timer.start(15000)
+
     # ==================================================
     # URL loader
     # ==================================================
@@ -733,6 +736,7 @@ class MainWindow(QWidget):
             response.raise_for_status()
             if response.status_code == 200:
                 print("Power on request sent successfully")
+                self.update_camera_status("Camera requested to power on")
             else:
                 print(f"Power on request failed: {response.iter_content()}")
                 self.update_camera_status("unavailable - request to power on failed")           
