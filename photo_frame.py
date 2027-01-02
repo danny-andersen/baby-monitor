@@ -1,3 +1,4 @@
+
 import os
 import random
 
@@ -16,12 +17,13 @@ class PhotoFrame(QLabel):
         self.images = []
         self.image_index = 0
         self.current_image = None
+        self.running = False
 
         self.setAlignment(Qt.AlignmentFlag.AlignCenter)
         self.setStyleSheet("background-color: black;")
 
         self.timer = QTimer(self)
-        self.timer.setInterval(interval)
+        self.timer.setSingleShot(True)
         self.timer.timeout.connect(self.next_image)
 
         self.load_images()
@@ -40,32 +42,47 @@ class PhotoFrame(QLabel):
         self.image_index = 0
 
     def start(self):
+        if self.running:
+            return
+
+        self.running = True
+
         if not self.images:
             self.setText("No pictures available")
             return
 
-        self.timer.start()
         self.next_image()
 
     def stop(self):
+        self.running = False
         self.timer.stop()
 
     def next_image(self):
 
-        if not self.images:
+        if not self.running or not self.images:
             return
 
         if self.image_index >= len(self.images):
             random.shuffle(self.images)
             self.image_index = 0
 
-        self.current_image = QPixmap(
-            self.images[self.image_index]
-        )
-
+        filename = self.images[self.image_index]
         self.image_index += 1
 
+        pixmap = QPixmap(filename)
+
+        if pixmap.isNull():
+            print(f"Unable to load image: {filename}")
+            self.timer.start(100)
+            return
+
+        self.current_image = pixmap
         self.update_image()
+
+        print(f"Photo frame: {filename}")
+
+        # Schedule next image 5 seconds from now
+        self.timer.start(self.interval)
 
     def update_image(self):
         if self.current_image is None:
